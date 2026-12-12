@@ -81,6 +81,42 @@ export function planDigest(plan: TriagePlan): Record<string, unknown> {
   };
 }
 
+/**
+ * Short error category from a failed response body, for logs only.
+ * OpenAI-compatible APIs return { error: { type, code, message } };
+ * take the first of type/code/message, cap the length, and strip the
+ * API key if the body somehow echoes it. The key and the request
+ * digest are never logged.
+ */
+async function errorCategory(res: Response, apiKey: string): Promise<string> {
+  let raw = "";
+  try {
+    raw = await res.text();
+  } catch {
+    return "";
+  }
+  let category = "";
+  try {
+    const parsed = JSON.parse(raw) as {
+      error?: { type?: unknown; code?: unknown; message?: unknown } | string;
+    };
+    if (typeof parsed.error === "string") {
+      category = parsed.error;
+    } else if (parsed.error) {
+      for (const field of [parsed.error.type, parsed.error.code, parsed.error.message]) {
+        if (typeof field === "string" && field.trim() !== "") {
+          category = field.trim();
+          break;
+        }
+      }
+    }
+  } catch {
+    category = raw.trim();
+  }
+  if (apiKey) category = category.split(apiKey).join("[redacted]");
+  return category.replace(/\s+/g, " ").slice(0, 160);
+}
+
 const SYSTEM_PROMPT =
   "You are a maintainer assistant. You are given a deterministic triage plan for a GitHub " +
   "repository as JSON. Write a short plain-language summary (3 to 5 sentences) telling a solo " +
@@ -124,7 +160,10 @@ export function createNebiusProvider(
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
-        throw new Error(`Nebius Token Factory returned HTTP ${res.status}`);
+        const category = await errorCategory(res, apiKey);
+        throw new Error(
+          `Nebius Token Factory returned HTTP ${res.status}${category ? ` (${category})` : ""}`,
+        );
       }
       const data = (await res.json()) as {
         choices?: { message?: { content?: unknown } }[];

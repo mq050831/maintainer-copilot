@@ -68,8 +68,17 @@ export async function summarizeWithProvider(
       if (text !== "") {
         return { text, source: provider.source, model: provider.model };
       }
-    } catch {
-      // Fall through to the rule-based summary below.
+      console.error(
+        `[summary] provider ${provider.source} (${provider.model}) returned an empty summary, falling back to rule-based`,
+      );
+    } catch (error) {
+      // Log the failure (HTTP status and error category ride in the
+      // provider's error message) so a silent fallback is diagnosable
+      // from server logs. Never log keys or request contents.
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error(
+        `[summary] provider ${provider.source} (${provider.model}) failed, falling back to rule-based: ${detail}`,
+      );
     }
   }
   return { text: summarize(plan), source: "rule-based", model: null };

@@ -138,6 +138,49 @@ test("HTTP errors, malformed replies, and timeouts fall back to rule-based", asy
   assert.equal(r3.text, summarize(plan));
 });
 
+test("provider failures are logged with HTTP status and category, never the key", async () => {
+  const plan = fixturePlan();
+  const lines: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => lines.push(args.join(" "));
+  try {
+    const unauthorized = createNebiusProvider(
+      { NEBIUS_API_KEY: "test-key" },
+      {
+        fetchFn: (async () =>
+          new Response(
+            JSON.stringify({ error: { type: "authentication_error", message: "bad key test-key" } }),
+            { status: 401 },
+          )) as typeof fetch,
+      },
+    );
+    const result = await summarizeWithProvider(plan, unauthorized);
+    assert.equal(result.source, "rule-based");
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /HTTP 401/);
+    assert.match(lines[0], /authentication_error/);
+    assert.match(lines[0], /falling back to rule-based/);
+    assert.ok(!lines[0].includes("test-key"));
+
+    const noCredit = createNebiusProvider(
+      { NEBIUS_API_KEY: "test-key" },
+      {
+        fetchFn: (async () =>
+          new Response(JSON.stringify({ error: { code: "insufficient_balance" } }), {
+            status: 402,
+          })) as typeof fetch,
+      },
+    );
+    await summarizeWithProvider(plan, noCredit);
+    assert.equal(lines.length, 2);
+    assert.match(lines[1], /HTTP 402/);
+    assert.match(lines[1], /insufficient_balance/);
+    assert.ok(!lines[1].includes("test-key"));
+  } finally {
+    console.error = original;
+  }
+});
+
 test("a successful Nebius summary is labelled with source and model", async () => {
   const provider = createNebiusProvider(
     { NEBIUS_API_KEY: "test-key", NEBIUS_MODEL: "some/model" },
