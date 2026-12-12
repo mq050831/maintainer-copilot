@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { clearCache, createApp } from "./server.js";
 
+// The demo assertions below expect the rule-based summary label, so make
+// sure no real Nebius key leaks in from the environment running tests.
+delete process.env.NEBIUS_API_KEY;
+
 function listen(): Promise<{ base: string; close: () => Promise<void> }> {
   return new Promise((resolvePromise) => {
     const app = createApp();
@@ -43,7 +47,14 @@ test("POST /api/analyze in demo mode returns a real CLI-derived plan labelled de
       repo: string;
       demo: boolean;
       summary: string;
-      plan: { counts: { openIssues: number; p0: number; staleIssues: number; stalePRs: number }; prioritised: { number: number }[] };
+      summarySource: string;
+      summaryModel: string | null;
+      plan: {
+        counts: { openIssues: number; p0: number; staleIssues: number; stalePRs: number; openPRs: number };
+        prioritised: { number: number }[];
+        reviewQueue: { number: number; score: number }[];
+        reviewQueueAvailable: boolean;
+      };
       releaseNotesDraft: string;
     };
     assert.equal(data.demo, true);
@@ -55,7 +66,15 @@ test("POST /api/analyze in demo mode returns a real CLI-derived plan labelled de
     assert.equal(data.plan.counts.staleIssues, 1);
     assert.equal(data.plan.counts.stalePRs, 0);
     assert.equal(data.plan.prioritised[0].number, 45);
+    // Demo review queue: PR #51 (score 51) ahead of PR #50 (score 23).
+    assert.equal(data.plan.reviewQueueAvailable, true);
+    assert.equal(data.plan.counts.openPRs, 2);
+    assert.deepEqual(data.plan.reviewQueue.map((p) => p.number), [51, 50]);
     assert.match(data.summary, /Health score 88\/100/);
+    assert.match(data.summary, /review #51/);
+    // No NEBIUS_API_KEY in the test environment: rule-based, labelled so.
+    assert.equal(data.summarySource, "rule-based");
+    assert.equal(data.summaryModel, null);
     assert.match(data.releaseNotesDraft, /# Release v0\.4\.0/);
   } finally {
     await close();

@@ -4,17 +4,28 @@
  * summarize() is rule-based and runs fully offline: it turns the plan's
  * counts into plain-language lines. It is the fallback and the default.
  *
- * LLM hook: to plug in a real model later, implement LlmProvider and pass
- * it to summarizeWithProvider(). The provider receives the plan as JSON
- * and returns the summary text. No provider is wired in yet and no API
- * key is read here; when a key becomes available during the event,
- * add the provider in one place (see the TODO in summarizeWithProvider)
- * and keep summarize() as the offline fallback.
+ * summarizeWithProvider() runs a real model provider when one is wired
+ * in (see src/nebius.ts, enabled by NEBIUS_API_KEY) and labels the
+ * result with its source. Without a provider, or when the provider
+ * fails, times out, or returns nothing usable, the rule-based summary
+ * is returned and labelled rule-based. An AI summary is never
+ * fabricated, and the label always matches what actually ran.
  */
 
 import type { TriagePlan } from "./plan.js";
 
-export type LlmProvider = (planJson: string) => Promise<string>;
+export interface SummaryProvider {
+  source: "nebius";
+  model: string;
+  run: (plan: TriagePlan) => Promise<string>;
+}
+
+export interface SummaryResult {
+  text: string;
+  source: "nebius" | "rule-based";
+  /** Model id when source is "nebius", otherwise null. */
+  model: string | null;
+}
 
 export function summarize(plan: TriagePlan): string {
   const c = plan.counts;
@@ -26,6 +37,12 @@ export function summarize(plan: TriagePlan): string {
     lines.push(`${c.openIssues} open issues triaged: ${c.p0} P0, ${c.p1} P1.`);
     const top = plan.prioritised[0];
     if (top) lines.push(`Do first: #${top.number} ${top.title} (${top.priority}).`);
+  }
+  if (plan.reviewQueueAvailable && plan.reviewQueue.length > 0) {
+    const topPr = plan.reviewQueue[0];
+    lines.push(
+      `${plan.reviewQueue.length} PRs waiting for review; review #${topPr.number} ${topPr.title} first (score ${topPr.score}).`,
+    );
   }
   if (c.staleIssues + c.stalePRs > 0) {
     lines.push(`${c.staleIssues} stale issues and ${c.stalePRs} stale PRs need a close-or-revive decision.`);
@@ -41,26 +58,19 @@ export function summarize(plan: TriagePlan): string {
   return lines.join(" ");
 }
 
-/**
- * TODO (event window): wire a real LLM provider here.
- *
- * Example shape once a key exists:
- *   const provider: LlmProvider = async (planJson) => {
- *     const res = await fetch("<provider endpoint>", {
- *       method: "POST",
- *       headers: { Authorization: `Bearer ${process.env.LLM_API_KEY}` },
- *       body: JSON.stringify({ model: "...", messages: [{ role: "user", content: planJson }] }),
- *     });
- *     ...
- *   };
- * Until then this function falls back to the rule-based summary and
- * never spends money or sends the plan anywhere.
- */
-export async function summarizeWithProvider(plan: TriagePlan, provider?: LlmProvider): Promise<string> {
-  if (!provider) return summarize(plan);
-  try {
-    return await provider(JSON.stringify(plan));
-  } catch {
-    return summarize(plan);
+export async function summarizeWithProvider(
+  plan: TriagePlan,
+  provider?: SummaryProvider,
+): Promise<SummaryResult> {
+  if (provider) {
+    try {
+      const text = (await provider.run(plan)).trim();
+      if (text !== "") {
+        return { text, source: provider.source, model: provider.model };
+      }
+    } catch {
+      // Fall through to the rule-based summary below.
+    }
   }
+  return { text: summarize(plan), source: "rule-based", model: null };
 }

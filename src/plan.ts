@@ -1,12 +1,20 @@
 /**
  * Turn maintainer-kit JSON output into a prioritised triage plan.
  *
- * Pure mapping, no network: given the four command outputs, produce the
+ * Pure mapping, no network: given the command outputs, produce the
  * plan the web page renders. Priority order is P0, P1, P2, P3, then
  * unprioritised items.
  */
 
-import type { HealthOutput, KitOutputs, ReleaseNotesOutput, StaleItem, StaleOutput, TriageResult } from "./kit.js";
+import type {
+  HealthOutput,
+  KitOutputs,
+  ReleaseNotesOutput,
+  ReviewQueueItem,
+  StaleItem,
+  StaleOutput,
+  TriageResult,
+} from "./kit.js";
 
 export type Priority = "P0" | "P1" | "P2" | "P3" | "P?";
 
@@ -35,11 +43,17 @@ export interface TriagePlan {
     staleIssues: number;
     stalePRs: number;
     duplicateGroups: number;
+    /** PRs in the review queue; 0 when the queue is unavailable. */
+    openPRs: number;
   };
   prioritised: PlanItem[];
   staleIssues: StaleItem[];
   stalePRs: StaleItem[];
   duplicates: DuplicateGroup[];
+  /** Open PRs ordered by review urgency score, highest first. */
+  reviewQueue: ReviewQueueItem[];
+  /** False when the review-queue run failed; the queue is then unknown, not empty. */
+  reviewQueueAvailable: boolean;
   releaseNotes: ReleaseNotesOutput;
   health: HealthOutput;
 }
@@ -71,6 +85,11 @@ export function buildPlan(repo: string, outputs: KitOutputs): TriagePlan {
   const p0 = prioritised.filter((i) => i.priority === "P0").length;
   const p1 = prioritised.filter((i) => i.priority === "P1").length;
 
+  const reviewQueueAvailable = outputs.reviewQueue !== null;
+  const reviewQueue = [...(outputs.reviewQueue?.queue ?? [])].sort(
+    (a, b) => b.score - a.score || a.number - b.number,
+  );
+
   return {
     repo,
     healthScore: outputs.health.score,
@@ -81,11 +100,14 @@ export function buildPlan(repo: string, outputs: KitOutputs): TriagePlan {
       staleIssues: stale.issues.length,
       stalePRs: stale.prs.length,
       duplicateGroups: duplicates.length,
+      openPRs: reviewQueue.length,
     },
     prioritised,
     staleIssues: stale.issues,
     stalePRs: stale.prs,
     duplicates,
+    reviewQueue,
+    reviewQueueAvailable,
     releaseNotes: outputs.releaseNotes,
     health: outputs.health,
   };

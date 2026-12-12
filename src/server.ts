@@ -2,11 +2,17 @@
  * Maintainer Copilot web server. Zero runtime dependencies.
  *
  * GET  /              the single-page app
- * POST /api/analyze   { repoUrl, demo? } -> { repo, demo, plan, summary, generatedAt }
+ * POST /api/analyze   { repoUrl, demo? } -> { repo, demo, plan, summary,
+ *                     summarySource, summaryModel, generatedAt }
  *
  * The analysis path runs the local maintainer-kit CLI and parses its real
  * JSON output. Demo mode runs the CLI's offline fixtures and the response
  * is labelled demo: true; demo data is never presented as real results.
+ *
+ * Summary: when NEBIUS_API_KEY is set, the summary is written by a
+ * Nebius Token Factory model and labelled summarySource "nebius" with
+ * the model id. Otherwise, or if that call fails, the rule-based
+ * summary is returned and labelled "rule-based".
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -16,14 +22,15 @@ import { fileURLToPath } from "node:url";
 import { parseRepoUrl, repoSlug } from "./parseRepo.js";
 import { RateLimitError, runAnalysis } from "./kit.js";
 import { buildPlan, releaseNotesMarkdown } from "./plan.js";
-import { summarize } from "./summarize.js";
+import { summarizeWithProvider } from "./summarize.js";
+import { createNebiusProvider } from "./nebius.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(HERE, "..", "public");
 const MAX_BODY_BYTES = 64 * 1024;
 
 /**
- * Per-repo result cache. A full analysis is four maintainer-kit runs
+ * Per-repo result cache. A full analysis is several maintainer-kit runs
  * against the GitHub API, and unauthenticated GitHub allows only 60
  * requests per hour, so repeat views of the same repo within 15
  * minutes are served from memory and labelled cached: true.
@@ -71,13 +78,16 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse): 
       }
       const outputs = await runAnalysis(slug, { demo });
       const plan = buildPlan(slug, outputs);
+      const summary = await summarizeWithProvider(plan, createNebiusProvider());
       const payload = {
         repo: slug,
         demo,
         cached: false,
         plan,
         releaseNotesDraft: releaseNotesMarkdown(outputs.releaseNotes),
-        summary: summarize(plan),
+        summary: summary.text,
+        summarySource: summary.source,
+        summaryModel: summary.model,
         generatedAt: new Date().toISOString(),
       };
       cache.set(cacheKey, { storedAt: Date.now(), payload });

@@ -37,6 +37,24 @@ function fixtureOutputs(): KitOutputs {
       busFactorRisk: false,
       inputs: {},
     },
+    reviewQueue: {
+      repo: "demo/maintainer-kit",
+      limit: 10,
+      queue: [
+        {
+          number: 50, title: "Add demo fixtures for offline runs", author: "carol",
+          createdAt: "2026-11-30T09:00:00Z", updatedAt: "2026-11-30T09:00:00Z",
+          additions: 320, deletions: 0, changedFiles: 2, reviews: [],
+          checks: { state: "unknown", total: 0 }, score: 23, reasons: ["no reviews yet (+15)"],
+        },
+        {
+          number: 51, title: "Refactor audit output", author: "bob",
+          createdAt: "2026-11-10T14:30:00Z", updatedAt: "2026-11-10T14:30:00Z",
+          additions: 64, deletions: 48, changedFiles: 3, reviews: [],
+          checks: { state: "unknown", total: 0 }, score: 51, reasons: ["no reviews yet (+15)"],
+        },
+      ],
+    },
   };
 }
 
@@ -75,4 +93,20 @@ test("empty repo produces an empty plan", () => {
   assert.equal(plan.counts.openIssues, 0);
   assert.deepEqual(plan.prioritised, []);
   assert.deepEqual(plan.duplicates, []);
+});
+
+test("orders the review queue by score, highest first", () => {
+  const plan = buildPlan("demo/maintainer-kit", fixtureOutputs());
+  assert.deepEqual(plan.reviewQueue.map((p) => p.number), [51, 50]);
+  assert.equal(plan.counts.openPRs, 2);
+  assert.equal(plan.reviewQueueAvailable, true);
+});
+
+test("a failed review-queue run is labelled unavailable, not empty", () => {
+  const outputs = fixtureOutputs();
+  outputs.reviewQueue = null;
+  const plan = buildPlan("demo/maintainer-kit", outputs);
+  assert.equal(plan.reviewQueueAvailable, false);
+  assert.deepEqual(plan.reviewQueue, []);
+  assert.equal(plan.counts.openPRs, 0);
 });

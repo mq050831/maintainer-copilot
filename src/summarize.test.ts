@@ -10,6 +10,7 @@ function emptyOutputs(): KitOutputs {
     stale: { issues: [], prs: [], daysIssue: 60, daysPR: 30 },
     releaseNotes: { version: "Unreleased", features: [], fixes: [], docs: [], other: [], breaking: [], contributors: [], firstTimers: [] },
     health: { score: 46, areas: {}, topContributorShare: 1, busFactorRisk: true, inputs: {} },
+    reviewQueue: { repo: "mq050831/maintainer-kit", limit: 10, queue: [] },
   };
 }
 
@@ -37,13 +38,66 @@ test("summarizes a busy repo with the top priority first", () => {
 
 test("falls back to the rule-based summary when no provider is wired in", async () => {
   const plan = buildPlan("mq050831/maintainer-kit", emptyOutputs());
-  assert.equal(await summarizeWithProvider(plan), summarize(plan));
+  const result = await summarizeWithProvider(plan);
+  assert.equal(result.text, summarize(plan));
+  assert.equal(result.source, "rule-based");
+  assert.equal(result.model, null);
 });
 
 test("falls back to the rule-based summary when the provider fails", async () => {
   const plan = buildPlan("mq050831/maintainer-kit", emptyOutputs());
-  const failing = async (): Promise<string> => {
-    throw new Error("provider down");
+  const failing = {
+    source: "nebius" as const,
+    model: "test-model",
+    run: async (): Promise<string> => {
+      throw new Error("provider down");
+    },
   };
-  assert.equal(await summarizeWithProvider(plan, failing), summarize(plan));
+  const result = await summarizeWithProvider(plan, failing);
+  assert.equal(result.text, summarize(plan));
+  assert.equal(result.source, "rule-based");
+  assert.equal(result.model, null);
+});
+
+test("falls back when the provider returns only whitespace", async () => {
+  const plan = buildPlan("mq050831/maintainer-kit", emptyOutputs());
+  const empty = {
+    source: "nebius" as const,
+    model: "test-model",
+    run: async (): Promise<string> => "   ",
+  };
+  const result = await summarizeWithProvider(plan, empty);
+  assert.equal(result.text, summarize(plan));
+  assert.equal(result.source, "rule-based");
+});
+
+test("labels a provider summary with its source and model", async () => {
+  const plan = buildPlan("mq050831/maintainer-kit", emptyOutputs());
+  const provider = {
+    source: "nebius" as const,
+    model: "test-model",
+    run: async (): Promise<string> => "  Model-written summary.  ",
+  };
+  const result = await summarizeWithProvider(plan, provider);
+  assert.equal(result.text, "Model-written summary.");
+  assert.equal(result.source, "nebius");
+  assert.equal(result.model, "test-model");
+});
+
+test("rule-based summary names the top PR to review", () => {
+  const outputs = emptyOutputs();
+  outputs.reviewQueue = {
+    repo: "demo/maintainer-kit",
+    limit: 10,
+    queue: [
+      {
+        number: 51, title: "Refactor audit output", author: "bob",
+        createdAt: "2026-11-10T14:30:00Z", updatedAt: "2026-11-10T14:30:00Z",
+        additions: 64, deletions: 48, changedFiles: 3, reviews: [],
+        checks: { state: "unknown", total: 0 }, score: 51, reasons: ["no reviews yet (+15)"],
+      },
+    ],
+  };
+  const plan = buildPlan("demo/maintainer-kit", outputs);
+  assert.match(summarize(plan), /1 PRs waiting for review; review #51 Refactor audit output first \(score 51\)/);
 });

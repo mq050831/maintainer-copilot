@@ -59,12 +59,19 @@
     <section class="card">
       <h2>Summary <span id="demo-badge" class="demo-badge" hidden>Demo data</span></h2>
       <p class="summary" id="summary"></p>
+      <p class="muted" id="summary-source"></p>
       <p class="muted" id="meta"></p>
     </section>
 
     <section class="card">
       <h2>Prioritised triage plan</h2>
       <div id="plan"></div>
+    </section>
+
+    <section class="card">
+      <h2>PR review queue</h2>
+      <p class="hint">Open PRs ordered by review urgency. Review from the top.</p>
+      <div id="review-queue"></div>
     </section>
 
     <section class="card">
@@ -83,7 +90,7 @@
     </section>
   </div>
 
-  <footer>Maintainer Copilot 0.1.0. Analysis by maintainer-kit. Summary is rule-based for now; an LLM summary plugs in later.</footer>
+  <footer>Maintainer Copilot 0.1.0. Analysis by maintainer-kit. Summary is written by a Nebius Token Factory model when configured, otherwise rule-based; the label under each summary says which.</footer>
 </main>
 
 <script>
@@ -128,6 +135,10 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Analysis failed");
       document.getElementById("summary").textContent = data.summary;
+      document.getElementById("summary-source").textContent =
+        data.summarySource === "nebius"
+          ? "AI summary via Nebius Token Factory (" + data.summaryModel + "), from the deterministic plan below."
+          : "Rule-based summary, generated locally from the plan below.";
       document.getElementById("meta").textContent =
         data.repo + " | Health " + data.plan.healthScore + "/100 | Generated " + new Date(data.generatedAt).toLocaleString();
       document.getElementById("demo-badge").hidden = !data.demo;
@@ -141,6 +152,22 @@
       ]);
       document.getElementById("plan").innerHTML = table(
         ["Issue", "Title", "Priority", "Labels", "Why"], planRows);
+
+      if (data.plan.reviewQueueAvailable) {
+        const prRows = data.plan.reviewQueue.map((pr) => [
+          "#" + pr.number,
+          esc(pr.title),
+          esc(pr.author),
+          "+" + pr.additions + " / -" + pr.deletions + " in " + pr.changedFiles + (pr.changedFiles === 1 ? " file" : " files"),
+          String(pr.score),
+          esc(pr.reasons.join("; ")),
+        ]);
+        document.getElementById("review-queue").innerHTML = table(
+          ["PR", "Title", "Author", "Size", "Score", "Why this order"], prRows);
+      } else {
+        document.getElementById("review-queue").innerHTML =
+          '<p class="muted">Review queue unavailable for this run (GitHub rate limit or CLI error). The rest of the plan is unaffected.</p>';
+      }
 
       const staleRows = [];
       for (const s of data.plan.staleIssues) staleRows.push(["#" + s.number, esc(s.title), "Issue", s.daysStale + " days"]);

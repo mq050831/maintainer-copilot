@@ -84,7 +84,12 @@ function runNode(args: string[], timeoutMs: number): Promise<string> {
   });
 }
 
-export async function runKitJson<T>(command: string, repo: string, options: KitRunOptions = {}): Promise<T> {
+export async function runKitJson<T>(
+  command: string,
+  repo: string,
+  options: KitRunOptions = {},
+  extraArgs: string[] = [],
+): Promise<T> {
   const cli = defaultCliPath();
   if (!existsSync(cli)) {
     throw new Error(
@@ -93,8 +98,8 @@ export async function runKitJson<T>(command: string, repo: string, options: KitR
   }
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
   const args = options.demo
-    ? [cli, "demo", command, "--json"]
-    : [cli, command, repo, "--json"];
+    ? [cli, "demo", command, ...extraArgs, "--json"]
+    : [cli, command, repo, ...extraArgs, "--json"];
   const stdout = await runNode(args, timeoutMs);
   try {
     return JSON.parse(stdout) as T;
@@ -154,20 +159,61 @@ export interface HealthOutput {
   inputs: Record<string, unknown>;
 }
 
+export interface ReviewQueueItem {
+  number: number;
+  title: string;
+  author: string;
+  createdAt: string;
+  updatedAt: string;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
+  reviews: unknown[];
+  checks: { state: string; total: number };
+  score: number;
+  reasons: string[];
+}
+
+export interface ReviewQueueOutput {
+  repo: string;
+  limit: number;
+  queue: ReviewQueueItem[];
+}
+
 export interface KitOutputs {
   triage: TriageOutput;
   stale: StaleOutput;
   releaseNotes: ReleaseNotesOutput;
   health: HealthOutput;
+  /** Null when the review-queue run failed; the plan labels it unavailable. */
+  reviewQueue: ReviewQueueOutput | null;
 }
 
-/** Run the four read-only commands the triage plan is built from. */
+/**
+ * How many PRs review-queue scores in detail. Each one is a per-PR
+ * GitHub API fetch, and unauthenticated GitHub allows 60 requests per
+ * hour, so the queue is capped well below the CLI default of 30.
+ */
+export const REVIEW_QUEUE_LIMIT = 10;
+
+/**
+ * Run the read-only commands the triage plan is built from.
+ *
+ * review-queue is best-effort: it makes the most API calls of the five,
+ * so on a busy repo it is the likeliest to hit the rate limit. If it
+ * fails, the rest of the plan still stands and the queue is labelled
+ * unavailable rather than shown as empty.
+ */
 export async function runAnalysis(repo: string, options: KitRunOptions = {}): Promise<KitOutputs> {
-  const [triage, stale, releaseNotes, health] = await Promise.all([
+  const [triage, stale, releaseNotes, health, reviewQueue] = await Promise.all([
     runKitJson<TriageOutput>("triage", repo, options),
     runKitJson<StaleOutput>("stale", repo, options),
     runKitJson<ReleaseNotesOutput>("release-notes", repo, options),
     runKitJson<HealthOutput>("health", repo, options),
+    runKitJson<ReviewQueueOutput>("review-queue", repo, options, [
+      "--limit",
+      String(REVIEW_QUEUE_LIMIT),
+    ]).catch(() => null),
   ]);
-  return { triage, stale, releaseNotes, health };
+  return { triage, stale, releaseNotes, health, reviewQueue };
 }

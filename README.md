@@ -1,10 +1,17 @@
 # Maintainer Copilot
 
 Paste a GitHub repo URL and get a prioritised triage plan: stale PRs,
-duplicate issues, a release-notes draft, and a summary. The analysis is
-real: it runs [maintainer-kit](https://github.com/mq050831/maintainer-kit)
+duplicate issues, a PR review queue, a release-notes draft, and a
+summary. The analysis is real: it runs
+[maintainer-kit](https://github.com/mq050831/maintainer-kit)
 v1.2.0 (36 commands, 745 tests), vendored into this repo under
 `vendor/maintainer-kit/`, and parses its JSON output.
+
+The summary is written by a Nebius Token Factory model when
+`NEBIUS_API_KEY` is configured, and labelled as such with the model
+name. Without a key, or if that call fails, the summary is rule-based
+and labelled rule-based. The label always matches what actually ran;
+an AI summary is never fabricated.
 
 Built for the Merry Shipmas online hackathon (Dec 13-20, 2026), solo
 entry, Open build challenge with the Nebius powerup. For solo
@@ -19,7 +26,7 @@ vendored, and the app has zero runtime dependencies.
 
 ```sh
 npm install
-npm test        # build, then run the test suite (19 tests)
+npm test        # build, then run the test suite (30 tests)
 npm start       # serves http://localhost:3000
 ```
 
@@ -39,14 +46,21 @@ docker run -p 3000:3000 maintainer-copilot
 | `PORT` | Port to listen on. Default 3000. |
 | `GITHUB_TOKEN` | GitHub token passed through to maintainer-kit. Optional for public repos; without one GitHub's unauthenticated limit (60 requests/hour) applies. |
 | `MAINTAINER_KIT_CLI` | Path to a maintainer-kit `dist/cli.js` to use instead of the vendored copy, for development. |
+| `NEBIUS_API_KEY` | Nebius Token Factory API key. When set, the summary is written by a Nebius-hosted open model via `https://api.tokenfactory.nebius.com/v1/chat/completions` and labelled with the model name. When unset, or if the call fails or times out (15s cap), the rule-based summary is used and labelled rule-based. |
+| `NEBIUS_MODEL` | Optional model override. Default `Qwen/Qwen3-30B-A3B-Instruct-2507`. |
+| `NEBIUS_BASE_URL` | Optional API base override. Default `https://api.tokenfactory.nebius.com/v1`. |
 
-No API key is stored anywhere in this repo. The LLM summary hook is not
-wired to any provider yet; see `src/summarize.ts`.
+No API key is stored anywhere in this repo. The model only receives a
+compact digest of the deterministic plan (counts, health score, top
+issue and PR titles); no issue bodies and no secrets are sent.
 
 Results are cached per repo for 15 minutes (labelled `cached: true`),
 because one analysis is several GitHub API calls and the
 unauthenticated limit is small. When GitHub rate-limits the server, the
 API answers 429 with a plain explanation instead of failing silently.
+The PR review queue is best-effort: it makes the most API calls, so if
+that one run fails the rest of the plan still stands and the queue is
+labelled unavailable rather than shown as empty.
 
 Stale thresholds are pinned in this project's `.maintainerkit.json`
 (issues 60 days, PRs 30 days). maintainer-kit resolves that config from
@@ -65,21 +79,23 @@ never mixed with real results.
 | Piece | File | What it does |
 | --- | --- | --- |
 | Repo parsing | `src/parseRepo.ts` | Accepts `owner/repo` or a github.com URL, returns owner and repo |
-| CLI bridge | `src/kit.ts` | Runs `maintainer-kit triage/stale/release-notes/health --json` as a subprocess and parses the output |
+| CLI bridge | `src/kit.ts` | Runs `maintainer-kit triage/stale/release-notes/health/review-queue --json` as a subprocess and parses the output |
 | Vendored CLI | `vendor/maintainer-kit/` | maintainer-kit v1.2.0 compiled output, MIT licensed; see `VENDOR.md` there |
-| Plan mapping | `src/plan.ts` | Orders issues P0 to P3, collects stale items and duplicate groups, renders the release-notes draft |
-| Summary | `src/summarize.ts` | Rule-based summary now; one marked hook for an LLM provider later |
+| Plan mapping | `src/plan.ts` | Orders issues P0 to P3, collects stale items, duplicate groups, and the PR review queue, renders the release-notes draft |
+| Summary | `src/summarize.ts` | Rule-based summary, plus provider plumbing that labels the summary source honestly |
+| Nebius provider | `src/nebius.ts` | Nebius Token Factory chat completions call behind `NEBIUS_API_KEY`, compact plan digest, 15s timeout, rule-based fallback |
 | Server | `src/server.ts` | Zero-dependency Node HTTP server; `GET /`, `POST /api/analyze`, 15 minute per-repo cache, plain 429 on GitHub rate limit |
-| Page | `public/index.html` | Single page, no external requests, tables for the plan, stale items, and duplicates |
+| Page | `public/index.html` | Single page, no external requests, tables for the plan, PR review queue, stale items, and duplicates |
 
 ## API
 
 `POST /api/analyze` with `{ "repoUrl": "owner/repo", "demo": false }`
-returns `{ "repo", "demo", "cached", "plan", "releaseNotesDraft", "summary", "generatedAt" }`.
+returns `{ "repo", "demo", "cached", "plan", "releaseNotesDraft",
+"summary", "summarySource", "summaryModel", "generatedAt" }`.
+`summarySource` is `"nebius"` when a Nebius model wrote the summary
+(`summaryModel` names it) and `"rule-based"` otherwise.
 
 ## Still to build (event window)
 
-- LLM summary via Nebius Token Factory behind the existing hook, rule-based fallback kept
-- PR review section (`pr-review` / `review-queue` output)
 - First-issue finder and contributor highlights
 - First users and real-repo feedback
