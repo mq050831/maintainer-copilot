@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintainer Copilot</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f4f6f5; color: #1c2b28; }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { margin-bottom: 24px; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  header p { margin: 0; color: #5a6b66; }
+  .card { background: #fff; border: 1px solid #dfe6e3; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input[type="text"] { width: 100%; padding: 10px 12px; font-size: 16px; border: 1px solid #b9c6c1; border-radius: 8px; }
+  .row { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  button { background: #0f766e; color: #fff; border: 0; border-radius: 8px; padding: 10px 20px; font-size: 16px; cursor: pointer; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .hint { color: #5a6b66; font-size: 14px; }
+  .demo-badge { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
+  .error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e5ebe8; vertical-align: top; }
+  th { color: #5a6b66; font-weight: 600; }
+  .pill { display: inline-block; border-radius: 6px; padding: 1px 8px; font-size: 13px; font-weight: 600; }
+  .p0 { background: #fee2e2; color: #991b1b; }
+  .p1 { background: #ffedd5; color: #9a3412; }
+  .p2 { background: #fef9c3; color: #854d0e; }
+  .p3 { background: #e0e7ff; color: #3730a3; }
+  pre { background: #f4f6f5; border: 1px solid #e5ebe8; border-radius: 8px; padding: 14px; overflow-x: auto; white-space: pre-wrap; font-size: 14px; }
+  .muted { color: #5a6b66; }
+  .summary { font-size: 17px; line-height: 1.6; }
+  footer { color: #5a6b66; font-size: 13px; text-align: center; margin-top: 32px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Maintainer Copilot</h1>
+    <p>Paste a GitHub repo URL and get a prioritised triage plan, built on maintainer-kit.</p>
+  </header>
+
+  <section class="card">
+    <form id="analyze-form">
+      <label for="repo-url">GitHub repository</label>
+      <input id="repo-url" type="text" placeholder="owner/repo or https://github.com/owner/repo" autocomplete="off" spellcheck="false">
+      <div class="row">
+        <button id="run-btn" type="submit">Analyse repo</button>
+        <label class="hint"><input id="demo" type="checkbox"> Demo mode (offline fixture data, clearly labelled)</label>
+      </div>
+      <p class="hint">Read-only. Uses the local maintainer-kit CLI and your GITHUB_TOKEN when set. No data is stored.</p>
+    </form>
+  </section>
+
+  <div id="status"></div>
+  <div id="results" hidden>
+    <section class="card">
+      <h2>Summary <span id="demo-badge" class="demo-badge" hidden>Demo data</span></h2>
+      <p class="summary" id="summary"></p>
+      <p class="muted" id="meta"></p>
+    </section>
+
+    <section class="card">
+      <h2>Prioritised triage plan</h2>
+      <div id="plan"></div>
+    </section>
+
+    <section class="card">
+      <h2>Stale items</h2>
+      <div id="stale"></div>
+    </section>
+
+    <section class="card">
+      <h2>Duplicate and related issues</h2>
+      <div id="duplicates"></div>
+    </section>
+
+    <section class="card">
+      <h2>Release notes draft</h2>
+      <pre id="release-notes"></pre>
+    </section>
+  </div>
+
+  <footer>Maintainer Copilot 0.1.0. Analysis by maintainer-kit. Summary is rule-based for now; an LLM summary plugs in later.</footer>
+</main>
+
+<script>
+  const form = document.getElementById("analyze-form");
+  const input = document.getElementById("repo-url");
+  const demoBox = document.getElementById("demo");
+  const runBtn = document.getElementById("run-btn");
+  const statusEl = document.getElementById("status");
+  const resultsEl = document.getElementById("results");
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function table(headers, rows) {
+    if (rows.length === 0) return '<p class="muted">None.</p>';
+    let html = "<table><thead><tr>";
+    for (const h of headers) html += "<th>" + esc(h) + "</th>";
+    html += "</tr></thead><tbody>";
+    for (const row of rows) {
+      html += "<tr>";
+      for (const cell of row) html += "<td>" + cell + "</td>";
+      html += "</tr>";
+    }
+    return html + "</tbody></table>";
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const repoUrl = input.value.trim();
+    if (!repoUrl) return;
+    runBtn.disabled = true;
+    runBtn.textContent = "Analysing...";
+    statusEl.innerHTML = "";
+    resultsEl.hidden = true;
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ repoUrl, demo: demoBox.checked }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Analysis failed");
+      document.getElementById("summary").textContent = data.summary;
+      document.getElementById("meta").textContent =
+        data.repo + " | Health " + data.plan.healthScore + "/100 | Generated " + new Date(data.generatedAt).toLocaleString();
+      document.getElementById("demo-badge").hidden = !data.demo;
+
+      const planRows = data.plan.prioritised.map((item) => [
+        "#" + item.number,
+        esc(item.title),
+        '<span class="pill ' + item.priority.toLowerCase() + '">' + item.priority + "</span>",
+        esc(item.labels.join(", ")),
+        esc(item.reason),
+      ]);
+      document.getElementById("plan").innerHTML = table(
+        ["Issue", "Title", "Priority", "Labels", "Why"], planRows);
+
+      const staleRows = [];
+      for (const s of data.plan.staleIssues) staleRows.push(["#" + s.number, esc(s.title), "Issue", s.daysStale + " days"]);
+      for (const s of data.plan.stalePRs) staleRows.push(["#" + s.number, esc(s.title), "PR", s.daysStale + " days"]);
+      document.getElementById("stale").innerHTML = table(
+        ["Item", "Title", "Type", "Stale for"], staleRows);
+
+      const dupRows = data.plan.duplicates.map((d) => [
+        "#" + d.number, esc(d.title), d.duplicates.map((n) => "#" + n).join(", "),
+      ]);
+      document.getElementById("duplicates").innerHTML = table(
+        ["Issue", "Title", "Looks like a duplicate of"], dupRows);
+
+      document.getElementById("release-notes").textContent = data.releaseNotesDraft;
+      resultsEl.hidden = false;
+    } catch (err) {
+      statusEl.innerHTML = '<div class="error">' + esc(err.message) + "</div>";
+    } finally {
+      runBtn.disabled = false;
+      runBtn.textContent = "Analyse repo";
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "author": "mq050831",
+  "bin": {
+    "maintainer-kit": "./dist/cli.js"
+  },
+  "description": "A maintainer automation toolkit for open-source projects: PR review summaries, issue triage, release notes, dependency audits, a deterministic AI layer (context compression, bilingual TF-IDF semantics, grounding verification), and a native MCP server.",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "maintainer",
+    "open-source",
+    "github",
+    "pr-review",
+    "issue-triage",
+    "release-notes",
+    "security-audit",
+    "mcp",
+    "ai",
+    "tf-idf"
+  ],
+  "license": "MIT",
+  "name": "maintainer-kit",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mq050831/maintainer-kit.git"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/cli.js",
+    "test": "node --test dist/*.test.js"
+  },
+  "type": "module",
+  "version": "1.2.0"
+}
