@@ -1,8 +1,8 @@
 # Maintainer Copilot
 
 Paste a GitHub repo URL and get a prioritised triage plan: stale PRs,
-duplicate issues, a PR review queue, a release-notes draft, and a
-summary. The analysis is real: it runs
+duplicate issues, a PR review queue, good first issues, contributor
+highlights, a release-notes draft, and a summary. The analysis is real: it runs
 [maintainer-kit](https://github.com/mq050831/maintainer-kit)
 v1.2.0 (36 commands, 745 tests), vendored into this repo under
 `vendor/maintainer-kit/`, and parses its JSON output.
@@ -26,7 +26,7 @@ vendored, and the app has zero runtime dependencies.
 
 ```sh
 npm install
-npm test        # build, then run the test suite (30 tests)
+npm test        # build, then run the test suite (33 tests)
 npm start       # serves http://localhost:3000
 ```
 
@@ -58,9 +58,12 @@ Results are cached per repo for 15 minutes (labelled `cached: true`),
 because one analysis is several GitHub API calls and the
 unauthenticated limit is small. When GitHub rate-limits the server, the
 API answers 429 with a plain explanation instead of failing silently.
-The PR review queue is best-effort: it makes the most API calls, so if
-that one run fails the rest of the plan still stands and the queue is
-labelled unavailable rather than shown as empty.
+The PR review queue, good first issues, and contributor highlights are
+best-effort: the review queue makes the most API calls, so if one of
+those runs fails the rest of the plan still stands and that section is
+labelled unavailable rather than shown as empty. If the Nebius summary
+call fails, the server log records the HTTP status and error category
+(never the key) and the summary falls back to rule-based.
 
 Stale thresholds are pinned in this project's `.maintainerkit.json`
 (issues 60 days, PRs 30 days). maintainer-kit resolves that config from
@@ -79,13 +82,13 @@ never mixed with real results.
 | Piece | File | What it does |
 | --- | --- | --- |
 | Repo parsing | `src/parseRepo.ts` | Accepts `owner/repo` or a github.com URL, returns owner and repo |
-| CLI bridge | `src/kit.ts` | Runs `maintainer-kit triage/stale/release-notes/health/review-queue --json` as a subprocess and parses the output |
+| CLI bridge | `src/kit.ts` | Runs `maintainer-kit triage/stale/release-notes/health/review-queue/first-issue/contributors --json` as a subprocess and parses the output |
 | Vendored CLI | `vendor/maintainer-kit/` | maintainer-kit v1.2.0 compiled output, MIT licensed; see `VENDOR.md` there |
-| Plan mapping | `src/plan.ts` | Orders issues P0 to P3, collects stale items, duplicate groups, and the PR review queue, renders the release-notes draft |
+| Plan mapping | `src/plan.ts` | Orders issues P0 to P3, collects stale items, duplicate groups, the PR review queue, good first issues, and contributor highlights, renders the release-notes draft |
 | Summary | `src/summarize.ts` | Rule-based summary, plus provider plumbing that labels the summary source honestly |
 | Nebius provider | `src/nebius.ts` | Nebius Token Factory chat completions call behind `NEBIUS_API_KEY`, compact plan digest, 15s timeout, rule-based fallback |
 | Server | `src/server.ts` | Zero-dependency Node HTTP server; `GET /`, `POST /api/analyze`, 15 minute per-repo cache, plain 429 on GitHub rate limit |
-| Page | `public/index.html` | Single page, no external requests, tables for the plan, PR review queue, stale items, and duplicates |
+| Page | `public/index.html` | Single page, no external requests, tables for the plan, PR review queue, stale items, duplicates, good first issues, and contributors |
 
 ## API
 
@@ -97,5 +100,4 @@ returns `{ "repo", "demo", "cached", "plan", "releaseNotesDraft",
 
 ## Still to build (event window)
 
-- First-issue finder and contributor highlights
 - First users and real-repo feedback

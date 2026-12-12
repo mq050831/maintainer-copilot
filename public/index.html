@@ -85,6 +85,18 @@
     </section>
 
     <section class="card">
+      <h2>Good first issues</h2>
+      <p class="hint">Issues scored as welcoming entry points for new contributors. Best first.</p>
+      <div id="first-issues"></div>
+    </section>
+
+    <section class="card">
+      <h2>Contributor highlights</h2>
+      <p class="hint" id="contributor-window"></p>
+      <div id="contributors"></div>
+    </section>
+
+    <section class="card">
       <h2>Release notes draft</h2>
       <pre id="release-notes"></pre>
     </section>
@@ -180,6 +192,36 @@
       ]);
       document.getElementById("duplicates").innerHTML = table(
         ["Issue", "Title", "Looks like a duplicate of"], dupRows);
+
+      if (data.plan.goodFirstIssuesAvailable) {
+        const firstRows = data.plan.goodFirstIssues.map((item) => [
+          "#" + item.number,
+          esc(item.title),
+          String(item.score),
+          esc(item.reasons.join("; ")),
+        ]);
+        document.getElementById("first-issues").innerHTML = table(
+          ["Issue", "Title", "Score", "Why it fits a newcomer"], firstRows);
+      } else {
+        document.getElementById("first-issues").innerHTML =
+          '<p class="muted">Good first issues unavailable for this run (GitHub rate limit or CLI error). The rest of the plan is unaffected.</p>';
+      }
+
+      if (data.plan.contributorsAvailable) {
+        document.getElementById("contributor-window").textContent =
+          "Top contributors by commits, " + (data.plan.contributorWindow || "all time") + ".";
+        const contributorRows = data.plan.contributors.map((c) => [
+          esc(c.login),
+          String(c.commits),
+          esc(c.lastSeen.slice(0, 10)),
+        ]);
+        document.getElementById("contributors").innerHTML = table(
+          ["Contributor", "Commits", "Last active"], contributorRows);
+      } else {
+        document.getElementById("contributor-window").textContent = "";
+        document.getElementById("contributors").innerHTML =
+          '<p class="muted">Contributor highlights unavailable for this run (GitHub rate limit or CLI error). The rest of the plan is unaffected.</p>';
+      }
 
       document.getElementById("release-notes").textContent = data.releaseNotesDraft;
       resultsEl.hidden = false;

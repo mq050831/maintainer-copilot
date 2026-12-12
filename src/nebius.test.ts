@@ -34,6 +34,21 @@ function fixturePlan() {
         },
       ],
     },
+    firstIssues: {
+      repo: "demo/maintainer-kit",
+      limit: 10,
+      issues: [
+        { number: 47, title: "Typo in README quick start", score: 85, reasons: ["label 'good-first-issue' (+25)"] },
+      ],
+    },
+    contributors: {
+      repo: "demo/maintainer-kit",
+      since: null,
+      window: "all time (latest 300 commits)",
+      contributors: [
+        { login: "alice", commits: 6, firstSeen: "2026-11-18T14:10:00Z", lastSeen: "2026-11-28T15:00:00Z" },
+      ],
+    },
   };
   return buildPlan("demo/maintainer-kit", outputs);
 }

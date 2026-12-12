@@ -1,6 +1,6 @@
 {
   "author": "mq050831",
-  "description": "Paste a GitHub repo URL, get a prioritised triage plan: stale PRs, duplicate issues, a PR review queue, a release-notes draft, and a summary (Nebius Token Factory model when configured, rule-based otherwise). Built on maintainer-kit.",
+  "description": "Paste a GitHub repo URL, get a prioritised triage plan: stale PRs, duplicate issues, a PR review queue, good first issues, contributor highlights, a release-notes draft, and a summary (Nebius Token Factory model when configured, rule-based otherwise). Built on maintainer-kit.",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.9.0"

@@ -11,6 +11,8 @@ function emptyOutputs(): KitOutputs {
     releaseNotes: { version: "Unreleased", features: [], fixes: [], docs: [], other: [], breaking: [], contributors: [], firstTimers: [] },
     health: { score: 46, areas: {}, topContributorShare: 1, busFactorRisk: true, inputs: {} },
     reviewQueue: { repo: "mq050831/maintainer-kit", limit: 10, queue: [] },
+    firstIssues: null,
+    contributors: null,
   };
 }
 

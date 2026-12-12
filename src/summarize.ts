@@ -49,6 +49,12 @@ export function summarize(plan: TriagePlan): string {
   } else {
     lines.push("Nothing stale. No close-or-revive decisions pending.");
   }
+  if (plan.goodFirstIssuesAvailable && plan.goodFirstIssues.length > 0) {
+    const topFirst = plan.goodFirstIssues[0];
+    lines.push(
+      `Best good first issue for a new contributor: #${topFirst.number} ${topFirst.title} (score ${topFirst.score}).`,
+    );
+  }
   if (c.duplicateGroups > 0) {
     lines.push(`${c.duplicateGroups} issue groups look like duplicates and can be merged.`);
   }

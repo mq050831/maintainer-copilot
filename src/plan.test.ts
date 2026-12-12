@@ -55,6 +55,24 @@ function fixtureOutputs(): KitOutputs {
         },
       ],
     },
+    firstIssues: {
+      repo: "demo/maintainer-kit",
+      limit: 10,
+      issues: [
+        { number: 46, title: "How do I run the demo offline?", score: 65, reasons: ["no comments yet (+5)"] },
+        { number: 47, title: "Typo in README quick start", score: 85, reasons: ["label 'good-first-issue' (+25)"] },
+      ],
+    },
+    contributors: {
+      repo: "demo/maintainer-kit",
+      since: null,
+      window: "all time (latest 300 commits)",
+      contributors: [
+        { login: "bob", commits: 3, firstSeen: "2026-11-19T09:45:00Z", lastSeen: "2026-11-27T10:15:00Z" },
+        { login: "alice", commits: 6, firstSeen: "2026-11-18T14:10:00Z", lastSeen: "2026-11-28T15:00:00Z" },
+        { login: "carol", commits: 2, firstSeen: "2026-11-26T09:05:00Z", lastSeen: "2026-11-28T09:00:00Z" },
+      ],
+    },
   };
 }
 
@@ -100,6 +118,27 @@ test("orders the review queue by score, highest first", () => {
   assert.deepEqual(plan.reviewQueue.map((p) => p.number), [51, 50]);
   assert.equal(plan.counts.openPRs, 2);
   assert.equal(plan.reviewQueueAvailable, true);
+});
+
+test("orders good first issues by score and contributors by commits", () => {
+  const plan = buildPlan("demo/maintainer-kit", fixtureOutputs());
+  assert.deepEqual(plan.goodFirstIssues.map((i) => i.number), [47, 46]);
+  assert.equal(plan.goodFirstIssuesAvailable, true);
+  assert.deepEqual(plan.contributors.map((c) => c.login), ["alice", "bob", "carol"]);
+  assert.equal(plan.contributorsAvailable, true);
+  assert.equal(plan.contributorWindow, "all time (latest 300 commits)");
+});
+
+test("failed first-issue and contributors runs are labelled unavailable, not empty", () => {
+  const outputs = fixtureOutputs();
+  outputs.firstIssues = null;
+  outputs.contributors = null;
+  const plan = buildPlan("demo/maintainer-kit", outputs);
+  assert.equal(plan.goodFirstIssuesAvailable, false);
+  assert.deepEqual(plan.goodFirstIssues, []);
+  assert.equal(plan.contributorsAvailable, false);
+  assert.deepEqual(plan.contributors, []);
+  assert.equal(plan.contributorWindow, null);
 });
 
 test("a failed review-queue run is labelled unavailable, not empty", () => {

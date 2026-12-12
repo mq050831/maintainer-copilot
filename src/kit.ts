@@ -180,6 +180,33 @@ export interface ReviewQueueOutput {
   queue: ReviewQueueItem[];
 }
 
+export interface FirstIssueItem {
+  number: number;
+  title: string;
+  score: number;
+  reasons: string[];
+}
+
+export interface FirstIssueOutput {
+  repo: string;
+  limit: number;
+  issues: FirstIssueItem[];
+}
+
+export interface ContributorItem {
+  login: string;
+  commits: number;
+  firstSeen: string;
+  lastSeen: string;
+}
+
+export interface ContributorsOutput {
+  repo: string;
+  since: string | null;
+  window: string;
+  contributors: ContributorItem[];
+}
+
 export interface KitOutputs {
   triage: TriageOutput;
   stale: StaleOutput;
@@ -187,6 +214,10 @@ export interface KitOutputs {
   health: HealthOutput;
   /** Null when the review-queue run failed; the plan labels it unavailable. */
   reviewQueue: ReviewQueueOutput | null;
+  /** Null when the first-issue run failed; labelled unavailable, not empty. */
+  firstIssues: FirstIssueOutput | null;
+  /** Null when the contributors run failed; labelled unavailable, not empty. */
+  contributors: ContributorsOutput | null;
 }
 
 /**
@@ -196,24 +227,34 @@ export interface KitOutputs {
  */
 export const REVIEW_QUEUE_LIMIT = 10;
 
+/** Good-first-issue candidates scored and shown; the CLI default is 10. */
+export const FIRST_ISSUE_LIMIT = 10;
+
 /**
  * Run the read-only commands the triage plan is built from.
  *
- * review-queue is best-effort: it makes the most API calls of the five,
- * so on a busy repo it is the likeliest to hit the rate limit. If it
- * fails, the rest of the plan still stands and the queue is labelled
+ * review-queue, first-issue, and contributors are best-effort:
+ * review-queue makes the most API calls, so on a busy repo it is the
+ * likeliest to hit the rate limit. If a best-effort run fails, the
+ * rest of the plan still stands and that section is labelled
  * unavailable rather than shown as empty.
  */
 export async function runAnalysis(repo: string, options: KitRunOptions = {}): Promise<KitOutputs> {
-  const [triage, stale, releaseNotes, health, reviewQueue] = await Promise.all([
-    runKitJson<TriageOutput>("triage", repo, options),
-    runKitJson<StaleOutput>("stale", repo, options),
-    runKitJson<ReleaseNotesOutput>("release-notes", repo, options),
-    runKitJson<HealthOutput>("health", repo, options),
-    runKitJson<ReviewQueueOutput>("review-queue", repo, options, [
-      "--limit",
-      String(REVIEW_QUEUE_LIMIT),
-    ]).catch(() => null),
-  ]);
-  return { triage, stale, releaseNotes, health, reviewQueue };
+  const [triage, stale, releaseNotes, health, reviewQueue, firstIssues, contributors] =
+    await Promise.all([
+      runKitJson<TriageOutput>("triage", repo, options),
+      runKitJson<StaleOutput>("stale", repo, options),
+      runKitJson<ReleaseNotesOutput>("release-notes", repo, options),
+      runKitJson<HealthOutput>("health", repo, options),
+      runKitJson<ReviewQueueOutput>("review-queue", repo, options, [
+        "--limit",
+        String(REVIEW_QUEUE_LIMIT),
+      ]).catch(() => null),
+      runKitJson<FirstIssueOutput>("first-issue", repo, options, [
+        "--limit",
+        String(FIRST_ISSUE_LIMIT),
+      ]).catch(() => null),
+      runKitJson<ContributorsOutput>("contributors", repo, options).catch(() => null),
+    ]);
+  return { triage, stale, releaseNotes, health, reviewQueue, firstIssues, contributors };
 }

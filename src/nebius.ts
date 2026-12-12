@@ -77,6 +77,15 @@ export function planDigest(plan: TriagePlan): Record<string, unknown> {
       score: p.score,
       reasons: p.reasons,
     })),
+    goodFirstIssues: plan.goodFirstIssues.slice(0, 5).map((i) => ({
+      number: i.number,
+      title: i.title,
+      score: i.score,
+    })),
+    topContributors: plan.contributors.slice(0, 5).map((c) => ({
+      login: c.login,
+      commits: c.commits,
+    })),
     releaseNotesVersion: plan.releaseNotes.version,
   };
 }

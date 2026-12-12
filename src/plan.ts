@@ -7,6 +7,8 @@
  */
 
 import type {
+  ContributorItem,
+  FirstIssueItem,
   HealthOutput,
   KitOutputs,
   ReleaseNotesOutput,
@@ -54,9 +56,22 @@ export interface TriagePlan {
   reviewQueue: ReviewQueueItem[];
   /** False when the review-queue run failed; the queue is then unknown, not empty. */
   reviewQueueAvailable: boolean;
+  /** Good-first-issue candidates, best score first. */
+  goodFirstIssues: FirstIssueItem[];
+  /** False when the first-issue run failed; then unknown, not empty. */
+  goodFirstIssuesAvailable: boolean;
+  /** Top contributors by commits in the window below, most first. */
+  contributors: ContributorItem[];
+  /** False when the contributors run failed; then unknown, not empty. */
+  contributorsAvailable: boolean;
+  /** Window the contributor counts cover, as the CLI phrases it. */
+  contributorWindow: string | null;
   releaseNotes: ReleaseNotesOutput;
   health: HealthOutput;
 }
+
+/** Contributor highlights shown; the full list can be long on busy repos. */
+export const CONTRIBUTOR_HIGHLIGHTS = 10;
 
 const PRIORITY_ORDER: Priority[] = ["P0", "P1", "P2", "P3", "P?"];
 
@@ -90,6 +105,16 @@ export function buildPlan(repo: string, outputs: KitOutputs): TriagePlan {
     (a, b) => b.score - a.score || a.number - b.number,
   );
 
+  const goodFirstIssuesAvailable = outputs.firstIssues !== null;
+  const goodFirstIssues = [...(outputs.firstIssues?.issues ?? [])].sort(
+    (a, b) => b.score - a.score || a.number - b.number,
+  );
+
+  const contributorsAvailable = outputs.contributors !== null;
+  const contributors = [...(outputs.contributors?.contributors ?? [])]
+    .sort((a, b) => b.commits - a.commits || a.login.localeCompare(b.login))
+    .slice(0, CONTRIBUTOR_HIGHLIGHTS);
+
   return {
     repo,
     healthScore: outputs.health.score,
@@ -108,6 +133,11 @@ export function buildPlan(repo: string, outputs: KitOutputs): TriagePlan {
     duplicates,
     reviewQueue,
     reviewQueueAvailable,
+    goodFirstIssues,
+    goodFirstIssuesAvailable,
+    contributors,
+    contributorsAvailable,
+    contributorWindow: outputs.contributors?.window ?? null,
     releaseNotes: outputs.releaseNotes,
     health: outputs.health,
   };

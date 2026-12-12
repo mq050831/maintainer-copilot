@@ -54,6 +54,11 @@ test("POST /api/analyze in demo mode returns a real CLI-derived plan labelled de
         prioritised: { number: number }[];
         reviewQueue: { number: number; score: number }[];
         reviewQueueAvailable: boolean;
+        goodFirstIssues: { number: number; score: number }[];
+        goodFirstIssuesAvailable: boolean;
+        contributors: { login: string; commits: number }[];
+        contributorsAvailable: boolean;
+        contributorWindow: string | null;
       };
       releaseNotesDraft: string;
     };
@@ -70,6 +75,13 @@ test("POST /api/analyze in demo mode returns a real CLI-derived plan labelled de
     assert.equal(data.plan.reviewQueueAvailable, true);
     assert.equal(data.plan.counts.openPRs, 2);
     assert.deepEqual(data.plan.reviewQueue.map((p) => p.number), [51, 50]);
+    // Demo good first issues: #47 (score 85) first; contributors alice on top.
+    assert.equal(data.plan.goodFirstIssuesAvailable, true);
+    assert.equal(data.plan.goodFirstIssues[0].number, 47);
+    assert.equal(data.plan.goodFirstIssues[0].score, 85);
+    assert.equal(data.plan.contributorsAvailable, true);
+    assert.deepEqual(data.plan.contributors.map((c) => c.login), ["alice", "bob", "carol", "dave"]);
+    assert.match(data.plan.contributorWindow ?? "", /latest 300 commits/);
     assert.match(data.summary, /Health score 88\/100/);
     assert.match(data.summary, /review #51/);
     // No NEBIUS_API_KEY in the test environment: rule-based, labelled so.
