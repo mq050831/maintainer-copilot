@@ -1,1 +1,20 @@
-{"author":"mq050831","description":"Paste a GitHub repo URL, get a prioritised triage plan: stale PRs, duplicate issues, a release-notes draft, and an AI summary. Built on maintainer-kit.","devDependencies":{"@types/node":"^22.0.0","typescript":"^5.9.0"},"engines":{"node":">=22"},"license":"MIT","name":"maintainer-copilot","scripts":{"build":"tsc","start":"node dist/server.js","test":"npm run build && node --test dist/*.test.js"},"type":"module","version":"0.1.0"}
+{
+  "author": "mq050831",
+  "description": "Paste a GitHub repo URL, get a prioritised triage plan: stale PRs, duplicate issues, a release-notes draft, and an AI summary. Built on maintainer-kit.",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "license": "MIT",
+  "name": "maintainer-copilot",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "test": "npm run build && node --test dist/*.test.js"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
