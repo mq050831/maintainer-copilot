@@ -26,7 +26,7 @@ vendored, and the app has zero runtime dependencies.
 
 ```sh
 npm install
-npm test        # build, then run the test suite (36 tests)
+npm test        # build, then run the test suite (37 tests)
 npm start       # serves http://localhost:3000
 ```
 

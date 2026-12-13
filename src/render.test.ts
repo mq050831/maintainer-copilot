@@ -37,3 +37,10 @@ test("result header shows the repo and scrolls into view", () => {
   assert.match(html, /getElementById\("result-repo"\)\.textContent = data\.repo/);
   assert.match(html, /summary-card"\)\.scrollIntoView/);
 });
+
+test("demo badge stays hidden for real analyses", () => {
+  // .demo-badge sets display:inline-block, which overrides the UA
+  // [hidden] rule unless a [hidden] override is declared.
+  assert.match(html, /\.demo-badge\[hidden\] \{ display: none; \}/);
+  assert.match(html, /getElementById\("demo-badge"\)\.hidden = !data\.demo/);
+});
