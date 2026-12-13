@@ -99,7 +99,7 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse): 
     if (error instanceof RateLimitError) {
       sendJson(res, 429, {
         error:
-          "GitHub API rate limit reached. Without a token GitHub allows 60 requests per hour, and one analysis uses several. Wait a few minutes and try again, or run the demo to see how it works.",
+          "This page runs without a GitHub token, so it shares GitHub's unauthenticated quota of 60 requests per hour across everyone using it, and one analysis uses several. That quota is used up right now. Options: try Demo mode (offline, always works), wait a few minutes and retry, or try a smaller repo. If you run this app yourself, setting a GITHUB_TOKEN environment variable raises the quota to 5,000 requests per hour.",
         rateLimited: true,
       });
       return;

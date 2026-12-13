@@ -50,14 +50,14 @@
         <button id="run-btn" type="submit">Analyse repo</button>
         <label class="hint"><input id="demo" type="checkbox"> Demo mode (offline fixture data, clearly labelled)</label>
       </div>
-      <p class="hint">Read-only. Uses the local maintainer-kit CLI and your GITHUB_TOKEN when set. No data is stored.</p>
+      <p class="hint">Read-only, no signup, nothing stored. Live analysis uses GitHub's unauthenticated quota (60 requests/hour, shared by everyone using this page), so busy repos can hit the rate limit; Demo mode always works offline.</p>
     </form>
   </section>
 
   <div id="status"></div>
   <div id="results" hidden>
-    <section class="card">
-      <h2>Summary <span id="demo-badge" class="demo-badge" hidden>Demo data</span></h2>
+    <section class="card" id="summary-card">
+      <h2><span id="result-repo"></span> <span id="demo-badge" class="demo-badge" hidden>Demo data</span></h2>
       <p class="summary" id="summary"></p>
       <p class="muted" id="summary-source"></p>
       <p class="muted" id="meta"></p>
@@ -145,7 +145,12 @@
         body: JSON.stringify({ repoUrl, demo: demoBox.checked }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Analysis failed");
+      if (!res.ok) {
+        const err = new Error(data.error || "Analysis failed");
+        err.rateLimited = data.rateLimited === true;
+        throw err;
+      }
+      document.getElementById("result-repo").textContent = data.repo;
       document.getElementById("summary").textContent = data.summary;
       document.getElementById("summary-source").textContent =
         data.summarySource === "nebius"
@@ -188,7 +193,12 @@
         ["Item", "Title", "Type", "Stale for"], staleRows);
 
       const dupRows = data.plan.duplicates.map((d) => [
-        "#" + d.number, esc(d.title), d.duplicates.map((n) => "#" + n).join(", "),
+        "#" + d.number,
+        esc(d.title),
+        d.duplicates.map((ref) =>
+          "#" + ref.number + " " + esc(ref.title) +
+          (typeof ref.score === "number" ? " (" + Math.round(ref.score * 100) + "% similar)" : "")
+        ).join("<br>"),
       ]);
       document.getElementById("duplicates").innerHTML = table(
         ["Issue", "Title", "Looks like a duplicate of"], dupRows);
@@ -225,8 +235,20 @@
 
       document.getElementById("release-notes").textContent = data.releaseNotesDraft;
       resultsEl.hidden = false;
+      document.getElementById("summary-card").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
-      statusEl.innerHTML = '<div class="error">' + esc(err.message) + "</div>";
+      if (err.rateLimited) {
+        statusEl.innerHTML =
+          '<div class="error"><strong>GitHub rate limit reached.</strong> ' + esc(err.message) +
+          '<div class="row"><button type="button" id="try-demo-btn">Try Demo mode instead</button></div></div>';
+        document.getElementById("try-demo-btn").addEventListener("click", () => {
+          demoBox.checked = true;
+          form.requestSubmit();
+        });
+      } else {
+        statusEl.innerHTML = '<div class="error">' + esc(err.message) + "</div>";
+      }
+      statusEl.scrollIntoView({ behavior: "smooth", block: "start" });
     } finally {
       runBtn.disabled = false;
       runBtn.textContent = "Analyse repo";

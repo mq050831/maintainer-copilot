@@ -109,6 +109,14 @@ export async function runKitJson<T>(
 }
 
 /** Raw JSON shapes returned by maintainer-kit --json (see its README). */
+/** One likely-duplicate match, as maintainer-kit triage reports it. */
+export interface DuplicateRef {
+  number: number;
+  title: string;
+  /** Title similarity, 0 to 1. */
+  score: number;
+}
+
 export interface TriageResult {
   number: number;
   title: string;
@@ -116,8 +124,8 @@ export interface TriageResult {
   priority: string;
   reason: string;
   changes: string[];
-  duplicates: number[];
-  closedAsDuplicate: number | null;
+  duplicates: DuplicateRef[];
+  closedAsDuplicate: { of: number; score: number; commentUrl: string } | null;
 }
 
 export interface TriageOutput {

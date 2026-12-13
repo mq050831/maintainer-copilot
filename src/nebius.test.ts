@@ -16,7 +16,7 @@ function fixturePlan() {
       repo: "demo/maintainer-kit",
       applied: false,
       results: [
-        { number: 45, title: "Crash on startup", labels: ["bug"], priority: "P0", reason: "Crash.", changes: [], duplicates: [44], closedAsDuplicate: null },
+        { number: 45, title: "Crash on startup", labels: ["bug"], priority: "P0", reason: "Crash.", changes: [], duplicates: [{ number: 44, title: "Crash on startup (again)", score: 0.9 }], closedAsDuplicate: null },
       ],
     },
     stale: { issues: [], prs: [], daysIssue: 60, daysPR: 30 },

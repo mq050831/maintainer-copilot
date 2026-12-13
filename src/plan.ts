@@ -8,6 +8,7 @@
 
 import type {
   ContributorItem,
+  DuplicateRef,
   FirstIssueItem,
   HealthOutput,
   KitOutputs,
@@ -32,7 +33,8 @@ export interface PlanItem {
 export interface DuplicateGroup {
   number: number;
   title: string;
-  duplicates: number[];
+  /** Likely duplicates with their titles and similarity scores. */
+  duplicates: DuplicateRef[];
 }
 
 export interface TriagePlan {

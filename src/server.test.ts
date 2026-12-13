@@ -59,6 +59,7 @@ test("POST /api/analyze in demo mode returns a real CLI-derived plan labelled de
         contributors: { login: string; commits: number }[];
         contributorsAvailable: boolean;
         contributorWindow: string | null;
+        duplicates: { number: number; title: string; duplicates: { number: number; title: string; score: number }[] }[];
       };
       releaseNotesDraft: string;
     };
@@ -82,6 +83,18 @@ test("POST /api/analyze in demo mode returns a real CLI-derived plan labelled de
     assert.equal(data.plan.contributorsAvailable, true);
     assert.deepEqual(data.plan.contributors.map((c) => c.login), ["alice", "bob", "carol", "dave"]);
     assert.match(data.plan.contributorWindow ?? "", /latest 300 commits/);
+    // Duplicate refs are objects with number/title/score, not bare numbers:
+    // the page once rendered them as "#[object Object]" (tester feedback).
+    assert.ok(data.plan.duplicates.length > 0);
+    for (const group of data.plan.duplicates) {
+      assert.equal(typeof group.number, "number");
+      for (const ref of group.duplicates) {
+        assert.equal(typeof ref.number, "number");
+        assert.equal(typeof ref.title, "string");
+        assert.equal(typeof ref.score, "number");
+      }
+    }
+    assert.doesNotMatch(JSON.stringify(data.plan.duplicates), /\[object Object\]/);
     assert.match(data.summary, /Health score 88\/100/);
     assert.match(data.summary, /review #51/);
     // No NEBIUS_API_KEY in the test environment: rule-based, labelled so.

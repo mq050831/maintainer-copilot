@@ -10,7 +10,7 @@ function fixtureOutputs(): KitOutputs {
       applied: false,
       results: [
         { number: 47, title: "Typo in README", labels: ["documentation"], priority: "P3", reason: "Docs.", changes: [], duplicates: [], closedAsDuplicate: null },
-        { number: 45, title: "Crash on startup", labels: ["bug"], priority: "P0", reason: "Crash.", changes: [], duplicates: [44], closedAsDuplicate: null },
+        { number: 45, title: "Crash on startup", labels: ["bug"], priority: "P0", reason: "Crash.", changes: [], duplicates: [{ number: 44, title: "Crash on startup (again)", score: 0.9 }], closedAsDuplicate: null },
         { number: 48, title: "Slow triage", labels: ["performance"], priority: "P1", reason: "Slow.", changes: [], duplicates: [], closedAsDuplicate: null },
       ],
     },
@@ -89,7 +89,7 @@ test("collects stale items and duplicate groups", () => {
   assert.equal(plan.counts.staleIssues, 1);
   assert.equal(plan.counts.stalePRs, 1);
   assert.equal(plan.counts.duplicateGroups, 1);
-  assert.deepEqual(plan.duplicates, [{ number: 45, title: "Crash on startup", duplicates: [44] }]);
+  assert.deepEqual(plan.duplicates, [{ number: 45, title: "Crash on startup", duplicates: [{ number: 44, title: "Crash on startup (again)", score: 0.9 }] }]);
 });
 
 test("release notes draft groups sections and names contributors", () => {
