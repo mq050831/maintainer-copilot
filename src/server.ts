@@ -3,7 +3,8 @@
  *
  * GET  /              the single-page app
  * POST /api/analyze   { repoUrl, demo? } -> { repo, demo, plan, summary,
- *                     summarySource, summaryModel, generatedAt }
+ *                     summarySource, summaryModel, summaryLatencyMs,
+ *                     generatedAt }
  *
  * The analysis path runs the local maintainer-kit CLI and parses its real
  * JSON output. Demo mode runs the CLI's offline fixtures and the response
@@ -88,6 +89,7 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse): 
         summary: summary.text,
         summarySource: summary.source,
         summaryModel: summary.model,
+        summaryLatencyMs: summary.latencyMs,
         generatedAt: new Date().toISOString(),
       };
       cache.set(cacheKey, { storedAt: Date.now(), payload });

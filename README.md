@@ -26,7 +26,7 @@ vendored, and the app has zero runtime dependencies.
 
 ```sh
 npm install
-npm test        # build, then run the test suite (37 tests)
+npm test        # build, then run the test suite (40 tests)
 npm start       # serves http://localhost:3000
 ```
 
@@ -94,9 +94,11 @@ never mixed with real results.
 
 `POST /api/analyze` with `{ "repoUrl": "owner/repo", "demo": false }`
 returns `{ "repo", "demo", "cached", "plan", "releaseNotesDraft",
-"summary", "summarySource", "summaryModel", "generatedAt" }`.
+"summary", "summarySource", "summaryModel", "summaryLatencyMs",
+"generatedAt" }`.
 `summarySource` is `"nebius"` when a Nebius model wrote the summary
-(`summaryModel` names it) and `"rule-based"` otherwise.
+(`summaryModel` names it, `summaryLatencyMs` is the measured provider
+call duration, also shown on the page) and `"rule-based"` otherwise.
 
 ## Still to build (event window)
 

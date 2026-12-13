@@ -25,6 +25,12 @@ export interface SummaryResult {
   source: "nebius" | "rule-based";
   /** Model id when source is "nebius", otherwise null. */
   model: string | null;
+  /**
+   * Measured provider call duration in milliseconds. Null when no
+   * provider is configured; on provider failure it is the duration of
+   * the failed attempt, while the text stays rule-based.
+   */
+  latencyMs: number | null;
 }
 
 export function summarize(plan: TriagePlan): string {
@@ -68,16 +74,20 @@ export async function summarizeWithProvider(
   plan: TriagePlan,
   provider?: SummaryProvider,
 ): Promise<SummaryResult> {
+  let latencyMs: number | null = null;
   if (provider) {
+    const startedAt = performance.now();
     try {
       const text = (await provider.run(plan)).trim();
+      latencyMs = Math.round(performance.now() - startedAt);
       if (text !== "") {
-        return { text, source: provider.source, model: provider.model };
+        return { text, source: provider.source, model: provider.model, latencyMs };
       }
       console.error(
         `[summary] provider ${provider.source} (${provider.model}) returned an empty summary, falling back to rule-based`,
       );
     } catch (error) {
+      latencyMs = Math.round(performance.now() - startedAt);
       // Log the failure (HTTP status and error category ride in the
       // provider's error message) so a silent fallback is diagnosable
       // from server logs. Never log keys or request contents.
@@ -87,5 +97,5 @@ export async function summarizeWithProvider(
       );
     }
   }
-  return { text: summarize(plan), source: "rule-based", model: null };
+  return { text: summarize(plan), source: "rule-based", model: null, latencyMs };
 }

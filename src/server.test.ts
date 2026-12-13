@@ -49,6 +49,7 @@ test("POST /api/analyze in demo mode returns a real CLI-derived plan labelled de
       summary: string;
       summarySource: string;
       summaryModel: string | null;
+      summaryLatencyMs: number | null;
       plan: {
         counts: { openIssues: number; p0: number; staleIssues: number; stalePRs: number; openPRs: number };
         prioritised: { number: number }[];
@@ -100,6 +101,7 @@ test("POST /api/analyze in demo mode returns a real CLI-derived plan labelled de
     // No NEBIUS_API_KEY in the test environment: rule-based, labelled so.
     assert.equal(data.summarySource, "rule-based");
     assert.equal(data.summaryModel, null);
+    assert.equal(data.summaryLatencyMs, null);
     assert.match(data.releaseNotesDraft, /# Release v0\.4\.0/);
   } finally {
     await close();

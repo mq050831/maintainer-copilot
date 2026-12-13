@@ -86,6 +86,40 @@ test("labels a provider summary with its source and model", async () => {
   assert.equal(result.model, "test-model");
 });
 
+test("measures provider call latency in milliseconds", async () => {
+  const plan = buildPlan("mq050831/maintainer-kit", emptyOutputs());
+  const provider = {
+    source: "nebius" as const,
+    model: "test-model",
+    run: async (): Promise<string> => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return "Model-written summary.";
+    },
+  };
+  const result = await summarizeWithProvider(plan, provider);
+  assert.equal(result.source, "nebius");
+  assert.equal(typeof result.latencyMs, "number");
+  assert.ok(result.latencyMs !== null && result.latencyMs >= 25);
+});
+
+test("latency is null without a provider and measured on failure", async () => {
+  const plan = buildPlan("mq050831/maintainer-kit", emptyOutputs());
+  const noProvider = await summarizeWithProvider(plan);
+  assert.equal(noProvider.latencyMs, null);
+  const failing = {
+    source: "nebius" as const,
+    model: "test-model",
+    run: async (): Promise<string> => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      throw new Error("provider down");
+    },
+  };
+  const failed = await summarizeWithProvider(plan, failing);
+  assert.equal(failed.source, "rule-based");
+  assert.equal(typeof failed.latencyMs, "number");
+  assert.ok(failed.latencyMs !== null && failed.latencyMs >= 15);
+});
+
 test("rule-based summary names the top PR to review", () => {
   const outputs = emptyOutputs();
   outputs.reviewQueue = {

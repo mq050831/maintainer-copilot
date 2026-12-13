@@ -38,6 +38,12 @@ test("result header shows the repo and scrolls into view", () => {
   assert.match(html, /summary-card"\)\.scrollIntoView/);
 });
 
+test("summary label shows model and latency for Nebius summaries", () => {
+  assert.match(html, /AI summary via Nebius Token Factory/);
+  assert.match(html, /data\.summaryLatencyMs/);
+  assert.match(html, /summaryLatencyMs \/ 1000\)\.toFixed\(2\)/);
+});
+
 test("demo badge stays hidden for real analyses", () => {
   // .demo-badge sets display:inline-block, which overrides the UA
   // [hidden] rule unless a [hidden] override is declared.

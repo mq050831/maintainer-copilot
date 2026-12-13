@@ -155,7 +155,11 @@
       document.getElementById("summary").textContent = data.summary;
       document.getElementById("summary-source").textContent =
         data.summarySource === "nebius"
-          ? "AI summary via Nebius Token Factory (" + data.summaryModel + "), from the deterministic plan below."
+          ? "AI summary via Nebius Token Factory (" + data.summaryModel + ")" +
+            (typeof data.summaryLatencyMs === "number"
+              ? " · " + (data.summaryLatencyMs / 1000).toFixed(2) + "s"
+              : "") +
+            ", from the deterministic plan below."
           : "Rule-based summary, generated locally from the plan below.";
       document.getElementById("meta").textContent =
         data.repo + " | Health " + data.plan.healthScore + "/100 | Generated " + new Date(data.generatedAt).toLocaleString();
