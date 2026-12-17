@@ -1,7 +1,8 @@
 # Maintainer Copilot — challenge answers draft
 
-Real numbers only. Update the Nebius paragraph if the Builder credit
-lands before submission (check `summarySource` on a live run first).
+Real numbers only. Nebius status updated Dec 17: Builder application
+not approved (Dec 15), so the summary is rule-based and labelled as
+such. Recheck `summarySource` on a live run before submitting.
 
 ## One-line description
 
@@ -43,16 +44,16 @@ via `NEBIUS_MODEL`), temperature 0.3, 15 second timeout. The API key
 comes from the `NEBIUS_API_KEY` environment variable in Vercel
 production; it is never in the repo.
 
-Honest status as of Dec 13: the key is set and authenticates, and
+Honest status as of Dec 17: the key is set and authenticates, and
 the model id is accepted, but calls return HTTP 402
-insufficient_quota because the Nebius Builder Program $25 credit is
-still under review (applied Dec 12, reply promised within two
-business days). Until the credit lands, the app falls back to a
+insufficient_quota. The Nebius Builder Program application (applied
+Dec 12) was not approved on Dec 15, so no credit landed and the
+account balance is $0. The app therefore falls back to a
 rule-based summary and labels it "Rule-based summary, generated
 locally" on the page; when a Nebius model writes it, the label names
-the model instead. Non-model text is never presented as AI. Once
-the credit arrives, no code change is needed: the next analysis
-returns `summarySource: "nebius"`.
+the model instead. Non-model text is never presented as AI. If the
+account were funded, no code change would be needed: the next
+analysis would return `summarySource: "nebius"`.
 
 ## Usefulness
 

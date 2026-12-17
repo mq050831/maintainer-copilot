@@ -26,7 +26,7 @@ vendored, and the app has zero runtime dependencies.
 
 ```sh
 npm install
-npm test        # build, then run the test suite (40 tests)
+npm test        # build, then run the test suite (49 tests)
 npm start       # serves http://localhost:3000
 ```
 
@@ -56,8 +56,20 @@ issue and PR titles); no issue bodies and no secrets are sent.
 
 Results are cached per repo for 15 minutes (labelled `cached: true`),
 because one analysis is several GitHub API calls and the
-unauthenticated limit is small. When GitHub rate-limits the server, the
-API answers 429 with a plain explanation instead of failing silently.
+unauthenticated limit is small. The last successful analysis per repo
+is also kept for 24 hours as a stale-if-error fallback: if a fresh run
+fails (rate limit or otherwise), the older result is served labelled
+`stale: true` with `cachedAt` and a notice on the page ("Showing a
+cached result from ... — GitHub rate limit reached, live data will
+refresh later."), never presented as live. Bundled preloaded example
+snapshots (`snapshots/`, real analyses of facebook/react,
+mq050831/maintainer-kit, and mq050831/maintainer-copilot generated
+ahead of time; regenerate with `node scripts/generate-snapshots.mjs`)
+cover the no-cache case: on a rate limit the snapshot is served
+labelled `snapshot: true` with its generation date, and the page's
+"Try a preloaded example" buttons request one directly. Only when
+neither fallback exists does the API answer 429 with a plain
+explanation instead of failing silently.
 The PR review queue, good first issues, and contributor highlights are
 best-effort: the review queue makes the most API calls, so if one of
 those runs fails the rest of the plan still stands and that section is
@@ -87,15 +99,17 @@ never mixed with real results.
 | Plan mapping | `src/plan.ts` | Orders issues P0 to P3, collects stale items, duplicate groups, the PR review queue, good first issues, and contributor highlights, renders the release-notes draft |
 | Summary | `src/summarize.ts` | Rule-based summary, plus provider plumbing that labels the summary source honestly |
 | Nebius provider | `src/nebius.ts` | Nebius Token Factory chat completions call behind `NEBIUS_API_KEY`, compact plan digest, 15s timeout, rule-based fallback |
-| Server | `src/server.ts` | Zero-dependency Node HTTP server; `GET /`, `POST /api/analyze`, 15 minute per-repo cache, plain 429 on GitHub rate limit |
+| Server | `src/server.ts` | Zero-dependency Node HTTP server; `GET /`, `POST /api/analyze`, 15 minute per-repo cache, 24h stale-if-error fallback, preloaded snapshot fallback, plain 429 when neither exists |
 | Page | `public/index.html` | Single page, no external requests, tables for the plan, PR review queue, stale items, duplicates, good first issues, and contributors |
 
 ## API
 
 `POST /api/analyze` with `{ "repoUrl": "owner/repo", "demo": false }`
-returns `{ "repo", "demo", "cached", "plan", "releaseNotesDraft",
-"summary", "summarySource", "summaryModel", "summaryLatencyMs",
-"generatedAt" }`.
+returns `{ "repo", "demo", "cached", "stale", "snapshot", "cachedAt",
+"notice", "plan", "releaseNotesDraft", "summary", "summarySource",
+"summaryModel", "summaryLatencyMs", "generatedAt" }`. Sending
+`{ "snapshot": true }` returns the bundled preloaded example for that
+repo when one exists, labelled with `snapshotGeneratedAt`.
 `summarySource` is `"nebius"` when a Nebius model wrote the summary
 (`summaryModel` names it, `summaryLatencyMs` is the measured provider
 call duration, also shown on the page) and `"rule-based"` otherwise.

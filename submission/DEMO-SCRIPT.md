@@ -24,9 +24,10 @@ Action: let the summary card settle; point at the health score line.
 **0:18-0:30 — Summary card close-up**
 Narration (current state, rule-based): "The summary says what to do
 first, and the label under it says who wrote it. Right now it is
-rule-based, generated locally, because my Nebius Builder credit is
-still under review. The Nebius Token Factory call is already in the
-public repo and takes over automatically once the credit lands."
+rule-based, generated locally: my Nebius Builder Program application
+was not approved, so the account has no credit and model calls return
+402. The Nebius Token Factory call is already in the public repo and
+takes over automatically if the account is ever funded."
 Alternate line once AI summary is live: "The summary is written by
 Qwen3-30B on Nebius Token Factory, from the deterministic plan below,
 and the label under it names the model."

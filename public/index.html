@@ -22,6 +22,9 @@
   .demo-badge { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
   .demo-badge[hidden] { display: none; }
   .error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 12px; }
+  .notice { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 8px; padding: 12px; margin-bottom: 12px; font-weight: 600; }
+  .notice[hidden] { display: none; }
+  button.secondary { background: #fff; color: #0f766e; border: 1px solid #0f766e; padding: 6px 14px; font-size: 14px; }
   table { width: 100%; border-collapse: collapse; font-size: 15px; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e5ebe8; vertical-align: top; }
   th { color: #5a6b66; font-weight: 600; }
@@ -51,7 +54,13 @@
         <button id="run-btn" type="submit">Analyse repo</button>
         <label class="hint"><input id="demo" type="checkbox"> Demo mode (offline fixture data, clearly labelled)</label>
       </div>
-      <p class="hint">Read-only, no signup, nothing stored. Live analysis uses GitHub's unauthenticated quota (60 requests/hour, shared by everyone using this page), so busy repos can hit the rate limit; Demo mode always works offline.</p>
+      <p class="hint">Read-only, no signup, nothing stored. Live analysis uses GitHub's unauthenticated quota (60 requests/hour, shared by everyone using this page), so busy repos can hit the rate limit; if that happens you may see a clearly labelled cached result or preloaded snapshot instead. Demo mode always works offline.</p>
+      <div class="row">
+        <span class="hint">Try a preloaded example (snapshot, not live data):</span>
+        <button type="button" class="secondary example-btn" data-repo="facebook/react">facebook/react</button>
+        <button type="button" class="secondary example-btn" data-repo="mq050831/maintainer-kit">mq050831/maintainer-kit</button>
+        <button type="button" class="secondary example-btn" data-repo="mq050831/maintainer-copilot">mq050831/maintainer-copilot</button>
+      </div>
     </form>
   </section>
 
@@ -59,6 +68,7 @@
   <div id="results" hidden>
     <section class="card" id="summary-card">
       <h2><span id="result-repo"></span> <span id="demo-badge" class="demo-badge" hidden>Demo data</span></h2>
+      <div class="notice" id="freshness-notice" hidden></div>
       <p class="summary" id="summary"></p>
       <p class="muted" id="summary-source"></p>
       <p class="muted" id="meta"></p>
@@ -131,10 +141,22 @@
     return html + "</tbody></table>";
   }
 
-  form.addEventListener("submit", async (event) => {
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
     const repoUrl = input.value.trim();
     if (!repoUrl) return;
+    runAnalysis(repoUrl, { demo: demoBox.checked });
+  });
+
+  for (const btn of document.querySelectorAll(".example-btn")) {
+    btn.addEventListener("click", () => {
+      input.value = btn.dataset.repo;
+      demoBox.checked = false;
+      runAnalysis(btn.dataset.repo, { snapshot: true });
+    });
+  }
+
+  async function runAnalysis(repoUrl, options) {
     runBtn.disabled = true;
     runBtn.textContent = "Analysing...";
     statusEl.innerHTML = "";
@@ -143,7 +165,7 @@
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ repoUrl, demo: demoBox.checked }),
+        body: JSON.stringify({ repoUrl, demo: options.demo === true, snapshot: options.snapshot === true }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -164,6 +186,25 @@
       document.getElementById("meta").textContent =
         data.repo + " | Health " + data.plan.healthScore + "/100 | Generated " + new Date(data.generatedAt).toLocaleString();
       document.getElementById("demo-badge").hidden = !data.demo;
+      const noticeEl = document.getElementById("freshness-notice");
+      if (data.snapshot) {
+        const when = new Date(data.snapshotGeneratedAt).toLocaleDateString();
+        noticeEl.textContent = data.rateLimited
+          ? "Preloaded example snapshot generated on " + when + " — GitHub rate limit reached, so this is not live data."
+          : "Preloaded example snapshot generated on " + when + " — not live data.";
+        noticeEl.hidden = false;
+      } else if (data.stale) {
+        const when = new Date(data.cachedAt).toLocaleString();
+        noticeEl.textContent = data.rateLimited
+          ? "Showing a cached result from " + when + " — GitHub rate limit reached, live data will refresh later."
+          : "Showing a cached result from " + when + " — the live analysis failed, live data will refresh later.";
+        noticeEl.hidden = false;
+      } else if (data.cached) {
+        noticeEl.textContent = "Cached result from " + new Date(data.cachedAt).toLocaleString() + " (refreshes after 15 minutes).";
+        noticeEl.hidden = false;
+      } else {
+        noticeEl.hidden = true;
+      }
 
       const planRows = data.plan.prioritised.map((item) => [
         "#" + item.number,
@@ -248,7 +289,7 @@
           '<div class="row"><button type="button" id="try-demo-btn">Try Demo mode instead</button></div></div>';
         document.getElementById("try-demo-btn").addEventListener("click", () => {
           demoBox.checked = true;
-          form.requestSubmit();
+          runAnalysis(repoUrl, { demo: true });
         });
       } else {
         statusEl.innerHTML = '<div class="error">' + esc(err.message) + "</div>";
@@ -258,7 +299,7 @@
       runBtn.disabled = false;
       runBtn.textContent = "Analyse repo";
     }
-  });
+  }
 </script>
 <script src="https://app.merryshipmas.com/u.js" data-project="maintainer-copilot-a62dad"></script>
 </body>
