@@ -29,7 +29,7 @@ https://maintainer-copilot-beta.vercel.app. It is built on
 maintainer-kit v1.2.0, my open-source maintainer toolkit (36 CLI
 commands, 745 tests), vendored into this repo so the analysis is the
 real thing, not a mock. The web app itself is TypeScript on Node 22
-with zero runtime dependencies and 37 tests.
+with zero runtime dependencies and 49 tests.
 
 ## Nebius Token Factory usage (powerup)
 
@@ -66,6 +66,14 @@ no next step. All three issues were fixed, redeployed, and shipped
 as v4 linked to their feedback the same day; the rate-limit error
 now explains the shared unauthenticated quota and offers Demo mode.
 Feedback loop in-app: given 2/2, received 2/2, fixes 1/1.
+A third tester note on Dec 17 hit the GitHub rate limit analysing
+facebook/react and suggested caching or preloaded examples so demos
+are never blanked by rate limits. That shipped the same day:
+stale-if-error caching (last successful result kept 24 hours and
+served with a labelled banner when live analysis fails) plus
+preloaded example snapshots for facebook/react, maintainer-kit, and
+maintainer-copilot, labelled with their generation date and never
+presented as live data.
 
 ## Craft
 
@@ -74,8 +82,10 @@ maintainer-kit's tested CLI logic; the model only writes the summary
 from that plan, so it cannot invent issues. Best-effort sections
 (review queue, good first issues, contributors) are labelled
 unavailable on failure instead of shown empty. Per-repo 15-minute
-cache, plain-language rate-limit errors, provider failures logged
-with HTTP status, zero runtime dependencies, no SVG, 37 tests
+fresh cache with a 24-hour stale-if-error fallback, preloaded
+example snapshots for when there is no cache and the rate limit
+hits, plain-language rate-limit errors, provider failures logged
+with HTTP status, zero runtime dependencies, no SVG, 49 tests
 including render-level regressions from tester reports.
 
 ## Originality

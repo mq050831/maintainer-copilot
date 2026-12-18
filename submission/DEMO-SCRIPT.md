@@ -6,8 +6,11 @@ seconds, keep the waiting in or trim it, but do not fake the result.
 
 Before recording: run Demo mode once so the page is warm, then reload.
 If live analysis hits the shared GitHub rate limit during recording,
-use the Demo mode path below as the main flow and say so on camera;
-the page labels demo data honestly.
+the page falls back to a labelled cached result or a preloaded
+example snapshot (buttons under the input: facebook/react,
+maintainer-kit, maintainer-copilot) instead of erroring; say so on
+camera. Demo mode and snapshots are labelled honestly on the page,
+never presented as live data.
 
 ## Script
 
@@ -46,12 +49,19 @@ Narration: "It flags duplicate issues with a similarity score, scores
 good first issues for newcomers with the reasons spelled out, and
 shows who is carrying the repo."
 
-**1:00-1:15 — Release notes draft, then back to top**
+**0:55-1:05 — Optional: preloaded example snapshot**
+Narration: "And if GitHub rate-limits us mid-demo, preloaded example
+snapshots keep the page useful, labelled with the date they were
+generated."
+Action: click the facebook/react preloaded example button; keep the
+snapshot banner visible for two seconds.
+
+**1:05-1:20 — Release notes draft, then back to top**
 Narration: "And a release-notes draft, ready to paste. Solo
 maintainers drown in backlog; this tells you what to do first.
 Maintainer Copilot, built for Merry Shipmas, Open build with the
 Nebius powerup. Link in the submission."
 
-Total narration is about 75 seconds at a calm pace. Trim the waiting
+Total narration is about 80 seconds at a calm pace. Trim the waiting
 time between click and result if it runs long; keep the summary
 source label on screen for at least two seconds.
